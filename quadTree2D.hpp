@@ -5,22 +5,18 @@
 #ifndef QUADTREE_QUADTREE2D_HPP
 #define QUADTREE_QUADTREE2D_HPP
 
+#include <iostream>
 #include <raylib.h>
 #include <vector>
-
-// Source - https://stackoverflow.com/a/7374440
-// Posted by Johannes Schaub - litb
-// Retrieved 2026-07-02, License - CC BY-SA 3.0
-
-
 
 template<typename T>
 struct QuadElement {
     Vector3 position;
     T* object;
-    QuadElement(T* t) : object(t), position(0, 0, 0) {}
+    QuadElement(T* t) : object(t), position() {}
     QuadElement(T* t, const Vector3 pos) : position(pos), object(t) {}
 };
+
 
 template<typename T> class Quad {
 public:
@@ -35,30 +31,22 @@ public:
     void insert(QuadElement<T> Ne) {
         if (isSplit) {
             for (int i = 0; i < 4; ++i) {
-                if (subQuads[i].covers(Ne)) subQuads[i].insert(Ne);
+                if (subQuads[i].covers(Ne)) {
+                    subQuads[i].insert(Ne);
+                    break;
+                }
             }
         } else {
-            if (elements.size() > maxElements) {
+            if (elements.size()+1 > maxElements) {
                 // Split
-                split();
-                for (auto& it : subQuads) {
-                    it.insert(Ne);
-                }
-                // pass the currently owned objects too
-                for (int i = 0; i < elements.size(); ++i) {
-                    for (auto& it : subQuads) {
-                        if (it.covers(elements[i])) {
-                            it.insert(elements[i]);
-                        }
-                    }
-                }
-                elements.clear();
+                //split();
+                splitIfNeededRecursive(Ne);
             } else {
                 elements.push_back(Ne);
             }
         }
     }
-    void split() {
+    void split(QuadElement<T>& Ne) {
         isSplit = true;
         for (int i = 0; i < 4; ++i) {
             subQuads.emplace_back(bounds);
@@ -71,8 +59,32 @@ public:
         subQuads[3].bounds.x += subQuads[3].bounds.width;//bottom right
         subQuads[3].bounds.y += subQuads[3].bounds.height;//bottom right
 
+        for (auto& it : subQuads) {
+            if (it.covers(Ne.position)) it.insert(Ne);
+        }
+        // pass the currently owned objects too
+        for (size_t i = 0; i < elements.size(); ++i) {
+            //for (auto& subQuad : subQuads) {
+            for (int si = 0; si < subQuads.size(); ++si) {
+                if (subQuads[si].covers(elements[i].position)) {
+                    //std::cout <<
+                    subQuads[si].insert(elements[i]);
+                    break;
+                }
+            }
+        }
     }
-    bool covers(QuadElement<T> e) {
+    void splitIfNeededRecursive(QuadElement<T>& Ne) {
+        if (elements.size()+1 > maxElements) {
+            split(Ne);
+            elements.clear();
+            return;
+        }
+        if (isSplit) for (int i = 0; i < maxElements; ++i) {
+            subQuads[i].splitIfNeededRecursive(Ne);
+        }
+    }
+    bool covers(const QuadElement<T>& e) {
         if (e.position.x > bounds.x && e.position.x < bounds.x+bounds.width) {
             if (e.position.y > bounds.y && e.position.y < bounds.y+bounds.height) {
                 return true;
@@ -90,6 +102,16 @@ public:
         }
         return false;
     }
+    const Quad& findContainer(const Vector3& position) {
+        if (isSplit) {
+            for (auto& it : subQuads) {
+                if (it.covers(position))
+                    return findContainer(position);
+            }
+        }
+        return *this;
+    }
+
     Rectangle bounds = {};
     std::vector<Quad> subQuads;
     bool isSplit = false;
@@ -104,6 +126,9 @@ public:
     }
     void insert(QuadElement<T> element) {
         rootQuad.insert(element);
+    }
+    const Quad<T>& findContainer(const Vector3 position) {
+        return rootQuad.findContainer(position);
     }
 };
 
