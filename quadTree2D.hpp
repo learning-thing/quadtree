@@ -1,7 +1,3 @@
-//
-// Created by benji on 02.07.26.
-//
-
 #ifndef QUADTREE_QUADTREE2D_HPP
 #define QUADTREE_QUADTREE2D_HPP
 
@@ -11,10 +7,10 @@
 
 template<typename T>
 struct QuadElement {
-    Vector3 position;
+    Vector3& position;
     T* object;
-    QuadElement(T* t) : object(t), position() {}
-    QuadElement(T* t, const Vector3 pos) : position(pos), object(t) {}
+    //TODO: make position a reference to a member of the actual object
+    QuadElement(T* t, Vector3& pos) : object(t), position(pos) {}
 };
 
 
@@ -25,7 +21,7 @@ public:
     Quad(const size_t eMax = 2) : maxElements(eMax) {
         bounds = {0, 0, 0, 0};
     }
-    explicit Quad(const Rectangle bounds) : bounds(bounds) {
+    explicit Quad(const Rectangle bounds, const size_t eMax = 2) : bounds(bounds), maxElements(eMax) {
 
     }
     void insert(QuadElement<T> Ne) {
@@ -102,11 +98,13 @@ public:
         }
         return false;
     }
-    const Quad& findContainer(const Vector3& position) {
+    const Quad& findContainer(const Vector3& position, size_t depth=0) {
+        if (depth > 20)
+            return *this;
         if (isSplit) {
             for (auto& it : subQuads) {
-                if (it.covers(position))
-                    return findContainer(position);
+                if ( it.covers(position) )
+                    return it.findContainer(position, depth+1);
             }
         }
         return *this;
@@ -115,6 +113,15 @@ public:
     Rectangle bounds = {};
     std::vector<Quad> subQuads;
     bool isSplit = false;
+};
+
+template<typename T> class RootQuad : public Quad<T> {
+public:
+    std::vector<Quad<T>> subQuads;
+    std::vector<QuadElement<T>>& elements;
+    RootQuad(std::vector<QuadElement<T>>& elementVec) : elements(elementVec) {
+
+    }
 };
 
 template<typename T> class QuadTree {
@@ -129,6 +136,12 @@ public:
     }
     const Quad<T>& findContainer(const Vector3 position) {
         return rootQuad.findContainer(position);
+    }
+    void rebuild(std::vector<T>& fromElements) {
+        rootQuad.elements.clear();
+        for (auto& it : fromElements) {
+            rootQuad.insert({&it, it.position});
+        }
     }
 };
 
