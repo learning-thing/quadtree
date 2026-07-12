@@ -7,148 +7,148 @@
 
 template<typename T>
 struct QuadElement {
-    Vector3& position;
-    T* object;
-    //TODO: make position a reference to a member of the actual object
-    QuadElement(T* t, Vector3& pos) : object(t), position(pos) {}
+    T object;
+    Vector3 position;
 };
 
+template<typename T>
+struct Quad {
+    bool m_bIsSplit = false;
+    std::vector<QuadElement<T>>& m_dvAllElements;
+    std::vector<size_t> m_dvElements;
+    size_t m_iMaxElements;
+    Rectangle m_rBounds;
+    std::vector<Quad> m_dvSubQuads;
+    Quad(std::vector<QuadElement<T>>& allElements, const size_t maxElements, const Rectangle bounds)
+        : m_dvAllElements(allElements), m_iMaxElements(maxElements), m_rBounds(bounds) {
 
-template<typename T> class Quad {
-public:
-    //std::vector<T>* allElements;
-    std::vector<QuadElement<T>> elements;
-    size_t maxElements = 2;
-    Quad(const size_t eMax = 2) : maxElements(eMax) {
-        bounds = {0, 0, 0, 0};
     }
-    explicit Quad(const Rectangle bounds, const size_t eMax = 2) : bounds(bounds), maxElements(eMax) {
-
+    [[nodiscard]] bool covers(const Vector3 e) const {
+        if (e.x > m_rBounds.x && e.x < m_rBounds.x+m_rBounds.width) {
+            if (e.y > m_rBounds.y && e.y < m_rBounds.y+m_rBounds.height) {
+                return true;
+            }
+            return false;
+        }
+        return false;
     }
-    void insert(QuadElement<T> Ne) {
-        if (isSplit) {
-            for (int i = 0; i < 4; ++i) {
-                if (subQuads[i].covers(Ne)) {
-                    subQuads[i].insert(Ne);
+    void insert(const size_t id) {
+        const auto& element = m_dvAllElements[id];
+        if (m_bIsSplit) {
+            for (auto& subQuad : m_dvSubQuads) {
+                if (subQuad.covers(element.position)) {
+                    subQuad.insert(id);
                     break;
                 }
             }
         } else {
-            if (elements.size()+1 > maxElements) {
-                // Split
-                //split();
-                splitIfNeededRecursive(Ne);
+            if (m_dvElements.size() > m_iMaxElements-1) {
+                splitIfNeededRecursive(id);
             } else {
-                elements.push_back(Ne);
+                m_dvElements.push_back(id);
             }
         }
     }
-    void split(QuadElement<T>& Ne) {
-        isSplit = true;
+    void split(size_t causeElementID) {
+        const auto& newElement = m_dvAllElements[causeElementID];
+        m_bIsSplit = true;
         for (int i = 0; i < 4; ++i) {
-            subQuads.emplace_back(bounds);
-            subQuads[i].bounds.width  /= 2;
-            subQuads[i].bounds.height /= 2;
+            m_dvSubQuads.emplace_back(m_dvAllElements, m_iMaxElements, m_rBounds);
+            m_dvSubQuads[i].m_rBounds.width  /= 2;
+            m_dvSubQuads[i].m_rBounds.height /= 2;
         }
-        subQuads[1].bounds.x += subQuads[1].bounds.width;//top right
-        subQuads[2].bounds.y += subQuads[2].bounds.height;//bottom left
+        m_dvSubQuads[1].m_rBounds.x += m_dvSubQuads[1].m_rBounds.width;//top right
+        m_dvSubQuads[2].m_rBounds.y += m_dvSubQuads[2].m_rBounds.height;//bottom left
 
-        subQuads[3].bounds.x += subQuads[3].bounds.width;//bottom right
-        subQuads[3].bounds.y += subQuads[3].bounds.height;//bottom right
+        m_dvSubQuads[3].m_rBounds.x += m_dvSubQuads[3].m_rBounds.width;//bottom right
+        m_dvSubQuads[3].m_rBounds.y += m_dvSubQuads[3].m_rBounds.height;//bottom right
 
-        for (auto& it : subQuads) {
-            if (it.covers(Ne.position)) it.insert(Ne);
+        // Insert the new element (the reason for the split)
+        for (auto& it : m_dvSubQuads) {
+            if (it.covers(newElement.position))
+                it.insert(causeElementID);
         }
-        // pass the currently owned objects too
-        for (size_t i = 0; i < elements.size(); ++i) {
-            //for (auto& subQuad : subQuads) {
-            for (int si = 0; si < subQuads.size(); ++si) {
-                if (subQuads[si].covers(elements[i].position)) {
-                    //std::cout <<
-                    subQuads[si].insert(elements[i]);
+
+        // Insert the ex-children
+        for (size_t element = 0; element < m_dvElements.size(); ++element) {
+            //for (auto& subQuad : m_vdSubQuads) {
+            for (int si = 0; si < m_dvSubQuads.size(); ++si) {
+                if (m_dvSubQuads[si].covers( m_dvAllElements[m_dvElements[element]].position) ) {
+
+                    m_dvSubQuads[si].insert( m_dvElements[element] );
                     break;
                 }
             }
         }
     }
-    void splitIfNeededRecursive(QuadElement<T>& Ne) {
-        if (elements.size()+1 > maxElements) {
-            split(Ne);
-            elements.clear();
+    void splitIfNeededRecursive(const size_t elementID) {
+        if (m_dvElements.size()+1 > m_iMaxElements) {
+            split(elementID);
+            //m_dvElements.clear();//Do we really need to clear?
             return;
         }
-        if (isSplit) for (int i = 0; i < maxElements; ++i) {
-            subQuads[i].splitIfNeededRecursive(Ne);
+        if (m_bIsSplit) for (int i = 0; i < m_iMaxElements; ++i) {
+            m_dvSubQuads[i].splitIfNeededRecursive(elementID);
         }
     }
-    bool covers(const QuadElement<T>& e) {
-        if (e.position.x > bounds.x && e.position.x < bounds.x+bounds.width) {
-            if (e.position.y > bounds.y && e.position.y < bounds.y+bounds.height) {
-                return true;
-            }
-            return false;
-        }
-        return false;
-    }
-    [[nodiscard]] bool covers(const Vector3 e) const {
-        if (e.x > bounds.x && e.x < bounds.x+bounds.width) {
-            if (e.y > bounds.y && e.y < bounds.y+bounds.height) {
-                return true;
-            }
-            return false;
-        }
-        return false;
-    }
-    const Quad& findContainer(const Vector3& position, size_t depth=0) {
-        if (depth > 20)
-            return *this;
-        if (isSplit) {
-            for (auto& it : subQuads) {
-                if ( it.covers(position) )
-                    return it.findContainer(position, depth+1);
+    Quad& findContainer(const Vector3& position, size_t depth=0) {
+        if (depth > 20) return *this;
+        if (m_bIsSplit) {
+            for (auto& subQuad : m_dvSubQuads) {
+                if (subQuad.covers(position)) return subQuad.findContainer(position, depth+1);
             }
         }
         return *this;
     }
-
-    Rectangle bounds = {};
-    std::vector<Quad> subQuads;
-    bool isSplit = false;
-};
-
-template<typename T> class RootQuad : public Quad<T> {
-public:
-    std::vector<Quad<T>> subQuads;
-    std::vector<QuadElement<T>>& elements;
-    RootQuad(std::vector<QuadElement<T>>& elementVec) : elements(elementVec) {
-
+    std::vector<QuadElement<T>*> getElements() const {
+        std::vector<QuadElement<T>*> elements;
+        for (size_t i = 0; i < m_dvElements.size(); ++i) {
+            elements.push_back( &m_dvAllElements[m_dvElements[i]] );
+        }
+        return elements;
+    }
+    size_t getElementCount() const {
+        return m_dvElements.size();
+    }
+    // Reset me
+    void clear() {
+        m_bIsSplit = false;
+        m_dvElements.clear();
+        m_dvSubQuads.clear();
     }
 };
 
-template<typename T> class QuadTree {
-    size_t maxPerQuad;
+template <typename T>
+class QuadTree {
+    size_t m_iMaxElementsPerQuad;
+    std::vector<QuadElement<T>> m_dvElements;
 public:
     Quad<T> rootQuad;
-    std::vector<T> elements;
-    QuadTree(const size_t maxElementsPerQuad, float with, float height) : maxPerQuad(maxElementsPerQuad), rootQuad({0, 0, with, height}) {
-        elements.reserve(2048);
+    QuadTree(const size_t maxElements, float width, float height)
+        : m_iMaxElementsPerQuad(maxElements), rootQuad(m_dvElements, maxElements, {0, 0, width, height}) {
+
     }
-    void insert(QuadElement<T> element) {
-        rootQuad.insert(element);
-    }
-    void insert(T element) {
-        elements.push_back(element);
-        rootQuad.insert({ &elements[elements.size()-1], elements[elements.size()-1].position });
-    }
-    const Quad<T>& findContainer(const Vector3 position) {
-        return rootQuad.findContainer(position);
+    void insert(T element, Vector3 position) {
+        size_t s = m_dvElements.size();
+        m_dvElements.push_back({element, position});
+        rootQuad.insert(s);
+        //std::cout << s << std::endl;
     }
     void rebuild() {
-        rootQuad.elements.clear();
-        rootQuad.subQuads.clear();
-        for (auto& it : elements) {
-            rootQuad.insert({&it, it.position});
+        rootQuad.clear();
+        for (size_t i = 0; i < m_dvElements.size(); ++i) {
+            rootQuad.insert(i);
+            //std::clog << "reinserted " << i << std::endl;
         }
+    }
+    Quad<T>& findContainer(const Vector3 byPos) {
+        return rootQuad.findContainer(byPos);
+    }
+    size_t getElementCount() const {
+        return m_dvElements.size();
+    }
+    QuadElement<T>& operator[](const size_t i) {
+        return m_dvElements[i];
     }
 };
 
