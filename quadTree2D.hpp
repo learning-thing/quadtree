@@ -16,6 +16,7 @@ struct QuadElement {
 
 template<typename T> class Quad {
 public:
+    //std::vector<T>* allElements;
     std::vector<QuadElement<T>> elements;
     size_t maxElements = 2;
     Quad(const size_t eMax = 2) : maxElements(eMax) {
@@ -128,18 +129,24 @@ template<typename T> class QuadTree {
     size_t maxPerQuad;
 public:
     Quad<T> rootQuad;
+    std::vector<T> elements;
     QuadTree(const size_t maxElementsPerQuad, float with, float height) : maxPerQuad(maxElementsPerQuad), rootQuad({0, 0, with, height}) {
-
+        elements.reserve(2048);
     }
     void insert(QuadElement<T> element) {
         rootQuad.insert(element);
     }
+    void insert(T element) {
+        elements.push_back(element);
+        rootQuad.insert({ &elements[elements.size()-1], elements[elements.size()-1].position });
+    }
     const Quad<T>& findContainer(const Vector3 position) {
         return rootQuad.findContainer(position);
     }
-    void rebuild(std::vector<T>& fromElements) {
+    void rebuild() {
         rootQuad.elements.clear();
-        for (auto& it : fromElements) {
+        rootQuad.subQuads.clear();
+        for (auto& it : elements) {
             rootQuad.insert({&it, it.position});
         }
     }
