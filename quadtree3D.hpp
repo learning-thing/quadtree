@@ -5,8 +5,6 @@
 #include <vector>
 #include <raymath.h>
 
-//TODO: Make 3D
-
 template<typename T>
 struct QuadElement {
     T object;
@@ -14,19 +12,26 @@ struct QuadElement {
 };
 
 inline BoundingBox quarterBox(BoundingBox b) {
-    const float width  = b.min.x - b.max.x;
-    const float height = b.min.y - b.max.y;
-    const float depth  = b.min.z - b.max.z;
+    const float width  = b.max.x - b.min.x;
+    const float height = b.max.y - b.min.y;
+    const float depth  = b.max.z - b.min.z;
     b.max.x = b.min.x + width  / 2;
     b.max.y = b.min.y + height / 2;
     b.max.z = b.min.z + depth  / 2;
     return b;
 }
 
-inline BoundingBox moveBox(BoundingBox b, Vector3 v) {
+inline void moveBox(BoundingBox& b, Vector3 v) {
     b.min+=v;
     b.max+=v;
-    return b;
+}
+
+inline Vector3 boundingBoxSize(BoundingBox b) {
+    return {
+        b.max.x-b.min.x,
+        b.max.y-b.min.y,
+        b.max.z-b.min.z,
+    };
 }
 
 template<typename T>
@@ -73,9 +78,28 @@ struct Quad {
     void split(size_t causeElementID) {
         const auto& newElement = m_dvAllElements[causeElementID];
         m_bIsSplit = true;
+        // Add the subOcts
         for (int i = 0; i < 8; ++i) {
             m_dvSubQuads.emplace_back(m_dvAllElements, m_iMaxElements, quarterBox(m_rBounds));
         }
+        //leave the first one where it is
+        //                                       First "layer"
+        const Vector3 boxSize = boundingBoxSize(m_dvSubQuads[0].m_rBounds);
+        //shift along x
+        moveBox(m_dvSubQuads[1].m_rBounds, {boxSize.x, 0, 0});
+        //shit along y
+        moveBox(m_dvSubQuads[2].m_rBounds, {0, boxSize.y, 0});
+        //shift x and y
+        moveBox(m_dvSubQuads[3].m_rBounds, {boxSize.x, boxSize.y, 0});
+        //                                       Second "layer" (all shifted z)
+        //only shift z
+        moveBox(m_dvSubQuads[4].m_rBounds, {0, 0, boxSize.z});
+        //shift along x
+        moveBox(m_dvSubQuads[5].m_rBounds, {boxSize.x, 0,      boxSize.z});
+        //shift along y
+        moveBox(m_dvSubQuads[6].m_rBounds, {0, boxSize.y,      boxSize.z});
+        //shift along x and y
+        moveBox(m_dvSubQuads[7].m_rBounds, {boxSize.x, boxSize.y, boxSize.z});
 
 
         // Insert the new element (the reason for the split)
@@ -85,12 +109,12 @@ struct Quad {
         }
 
         // Insert the ex-children
-        for (size_t element = 0; element < m_dvElements.size(); ++element) {
+        for (unsigned long & m_dvElement : m_dvElements) {
             //for (auto& subQuad : m_vdSubQuads) {
             for (int si = 0; si < m_dvSubQuads.size(); ++si) {
-                if (m_dvSubQuads[si].covers( m_dvAllElements[m_dvElements[element]].position) ) {
+                if (m_dvSubQuads[si].covers( m_dvAllElements[m_dvElement].position) ) {
 
-                    m_dvSubQuads[si].insert( m_dvElements[element] );
+                    m_dvSubQuads[si].insert( m_dvElement );
                     break;
                 }
             }
@@ -117,12 +141,12 @@ struct Quad {
     }
     std::vector<QuadElement<T>*> getElements() const {
         std::vector<QuadElement<T>*> elements;
-        for (size_t i = 0; i < m_dvElements.size(); ++i) {
-            elements.push_back( &m_dvAllElements[m_dvElements[i]] );
+        for (unsigned long m_dvElement : m_dvElements) {
+            elements.push_back( &m_dvAllElements[m_dvElement] );
         }
         return elements;
     }
-    size_t getElementCount() const {
+    [[nodiscard]] size_t getElementCount() const {
         return m_dvElements.size();
     }
     // Reset me
@@ -136,11 +160,11 @@ struct Quad {
 template <typename T>
 class QuadTree {
     size_t m_iMaxElementsPerQuad;
-    std::vector<QuadElement<T>> m_dvElements;
 public:
+    std::vector<QuadElement<T>> m_dvElements;
     Quad<T> rootQuad;
-    QuadTree(const size_t maxElements, float width, float height)
-        : m_iMaxElementsPerQuad(maxElements), rootQuad(m_dvElements, maxElements, {0, 0, width, height}) {
+    QuadTree(const size_t maxElements, BoundingBox area)
+        : m_iMaxElementsPerQuad(maxElements), rootQuad(m_dvElements, maxElements, area) {
 
     }
     void insert(T element, Vector3 position) {
@@ -159,7 +183,7 @@ public:
     Quad<T>& findContainer(const Vector3 byPos) {
         return rootQuad.findContainer(byPos);
     }
-    size_t getElementCount() const {
+    [[nodiscard]] size_t getElementCount() const {
         return m_dvElements.size();
     }
     QuadElement<T>& operator[](const size_t i) {

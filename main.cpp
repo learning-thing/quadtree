@@ -65,7 +65,7 @@ int main(int argc, char **argv) {
     SetWindowMonitor(GetMonitorCount()-2);
 
     //std::vector<Entity> entities;
-    QuadTree<Entity> quad_tree(10, GetScreenWidth()-1, GetScreenHeight()-1);
+    QuadTree<Entity> quad_tree(20, GetScreenWidth()-1, GetScreenHeight()-1);
     //entities.reserve(2048);
 
     while (!WindowShouldClose()) {
@@ -105,22 +105,23 @@ int main(int argc, char **argv) {
                 quad_tree[i].position.x = circleRadius;
                 quad_tree[i].object.velocity.x *= -.5;
             }
+            
             const auto nearElements = quad_tree.findContainer( quad_tree[i].position).getElements();
 
-            for (auto& partnerA : nearElements ) {
-                for (auto& partnerB : nearElements ) {
-                    const auto dir = partnerA->position-partnerB->position;
-                    float dirLen = Vector3Length(dir);
-                    //assert(nearElements.size() < 4);
-                    if (drawDebug)
-                        DrawLine(partnerA->position.x, partnerA->position.y, partnerB->position.x, partnerB->position.y, GREEN);
-                    if (dirLen < circleRadius*2) {
-                        const auto avgVel = (partnerA->object.velocity+partnerB->object.velocity)/2;
-                        partnerA->object.velocity = avgVel;
-                        partnerB->object.velocity = avgVel;
+            auto& partnerA = quad_tree[i];
+            for (auto& partnerB : nearElements ) {
+                const auto dir = partnerA.position-partnerB->position;
+                float dirLen = Vector3Length(dir);
+                //assert(nearElements.size() < 4);
+                if (drawDebug)
+                    DrawLine(partnerA.position.x, partnerA.position.y, partnerB->position.x, partnerB->position.y, GREEN);
+                if (dirLen < circleRadius*2) {
+                    partnerA.position = partnerB->position+Vector3Normalize(dir)*circleRadius*2;
+                    const auto avgVel = (partnerA.object.velocity+partnerB->object.velocity)/2;
+                    partnerA.object.velocity = avgVel;
+                    partnerB->object.velocity = avgVel;
 
-                        partnerA->object.velocity += Vector3Normalize(dir)*.5;
-                    }
+                    partnerA.object.velocity += Vector3Normalize(dir)*.5;
                 }
             }
         }

@@ -5,8 +5,6 @@
 #include <raylib.h>
 #include <vector>
 
-//TODO: Make 3D
-
 template<typename T>
 struct QuadElement {
     T object;
