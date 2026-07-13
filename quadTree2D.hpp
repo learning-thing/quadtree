@@ -5,6 +5,8 @@
 #include <raylib.h>
 #include <vector>
 
+//TODO: Make 3D
+
 template<typename T>
 struct QuadElement {
     T object;
@@ -21,7 +23,9 @@ struct Quad {
     std::vector<Quad> m_dvSubQuads;
     Quad(std::vector<QuadElement<T>>& allElements, const size_t maxElements, const Rectangle bounds)
         : m_dvAllElements(allElements), m_iMaxElements(maxElements), m_rBounds(bounds) {
-
+        //Avoid unnecessary allocations later
+        m_dvSubQuads.reserve(4);
+        m_dvElements.reserve(maxElements);
     }
     [[nodiscard]] bool covers(const Vector3 e) const {
         if (e.x > m_rBounds.x && e.x < m_rBounds.x+m_rBounds.width) {
@@ -84,7 +88,7 @@ struct Quad {
     void splitIfNeededRecursive(const size_t elementID) {
         if (m_dvElements.size()+1 > m_iMaxElements) {
             split(elementID);
-            //m_dvElements.clear();//Do we really need to clear?
+            m_dvElements.clear();//Do we really need to clear?
             return;
         }
         if (m_bIsSplit) for (int i = 0; i < m_iMaxElements; ++i) {

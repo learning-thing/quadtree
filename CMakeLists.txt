@@ -5,5 +5,9 @@ set(CMAKE_CXX_STANDARD 23)
 
 add_subdirectory(vendor/raylib)
 add_executable(quadtree main.cpp quadtree.h
-        quadTree2D.hpp)
-target_link_libraries(quadtree raylib)
+        quadTree2D.hpp
+        quadtree3D.hpp)
+
+message(${OPENGL_INCLUDE_DIR})
+
+target_link_libraries(quadtree raylib_static)
