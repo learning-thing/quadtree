@@ -24,7 +24,6 @@ bool gravity = false;
 
 template <typename T>
 void DrawQuad(const Quad<T>& q) {
-
     if (drawDebug) {
         //DrawRectangleLinesEx(q.m_rBounds, 1, q.covers({static_cast<float>(GetMouseX()), static_cast<float>(GetMouseY()), 0}) ? RED : GREEN);
         if (!q.m_bIsSplit) {
@@ -41,15 +40,6 @@ void DrawQuad(const Quad<T>& q) {
         }
     } else {
         for (const auto& it : q.getElements()) {
-            /*
-            DrawCircle(it->position.x, it->position.y, circleRadius,
-                q.covers({static_cast<float>(GetMouseX()), static_cast<float>(GetMouseY()), 0}) ? RED : WHITE
-            );*/
-            //const float backPerc = it->position.x/10;
-            /*
-            DrawSphereEx(it->position, circleRadius*.1, 3, 3, ColorAlpha(RED , .5+backPerc)  );
-            DrawSphereEx(it->position, circleRadius*.1, 3, 3, ColorAlpha(BLUE, .5-backPerc) );
-            */
             DrawSphereEx(it->position, circleRadius, 3, 3, BLUE );
             DrawSphereEx(it->position+(Vector3){circleRadius/10, 0, 0}, circleRadius, 3, 3, ColorAlpha(BLACK, .2) );
         }
@@ -70,6 +60,12 @@ int main(int argc, char **argv) {
     SetWindowMonitor(GetMonitorCount()-2);
 
     const float quadtreeRadius = 10;
+    const auto ballMesh = GenMeshSphere(5, 5, 5);
+    const auto defaultMat = LoadMaterialDefault();
+    const size_t maxInstances = 2048;
+    Matrix transforms[maxInstances];
+    size_t activeCount = 0;
+    DrawMeshInstanced(ballMesh, defaultMat, transforms, activeCount < maxInstances ? activeCount : maxInstances);
 
     //std::vector<Entity> entities;
     QuadTree<Entity> quad_tree(10, {-quadtreeRadius, -quadtreeRadius, -quadtreeRadius, quadtreeRadius, quadtreeRadius, quadtreeRadius});
@@ -160,6 +156,7 @@ int main(int argc, char **argv) {
 
         EndDrawing();
         if (IsMouseButtonDown(MOUSE_LEFT_BUTTON) & !(static_cast<int>(GetTime()*10) % 1)) {
+            activeCount++;
             quad_tree.insert(
                 {
                     (Entity){WHITE, camera.target-camera.position}}, camera.position - (Vector3){0.0f, circleRadius*1.5, 0.0f}
