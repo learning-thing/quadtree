@@ -2,16 +2,16 @@ cmake_minimum_required(VERSION 4.2)
 project(quadtree)
 
 set(CMAKE_CXX_STANDARD 23)
+add_compile_options(-O3)
 
 add_subdirectory(vendor/raylib)
-add_executable(quadtree main.cpp quadtree.h
-        quadTree2D.hpp
+add_executable(quadtree main.cpp
         quadtree3D.hpp
-        cmake-build-release/rlights.h
 )
 
 add_executable(quadtree3D main3D.cpp)
-add_compile_options(-O3)
+add_executable(bbtest main3DBB.cpp rlights.h BBQuadtree3D.hpp)
+
 #//message(${OPENGL_INCLUDE_DIR})
 
 target_link_libraries(quadtree raylib_static)

@@ -5,6 +5,9 @@
 #include <vector>
 #include <raymath.h>
 
+// TODO: expand quads by 2radiuses to include overlappings
+// TODO: Support bounding boxes for QuadElements
+
 template<typename T>
 struct QuadElement {
     T object;
